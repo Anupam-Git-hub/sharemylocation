@@ -1,0 +1,2338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LOC // P2P — Encrypted Live Location</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <!-- Minimalistic Mono-Serif Editorial Styling -->
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --surface-alt: #f2f0ea;
+      --fg: #111110;
+      --fg-muted: #5c5a54;
+      --border: #1a1a18;
+      --border-soft: #d6d3c9;
+      --accent: #111110;
+      --accent-fg: #faf9f6;
+      --ok: #1b6b3a;
+      --warn: #9a5b00;
+      --err: #9e1b1b;
+      --font-serif: Georgia, "Times New Roman", Times, serif;
+      --font-mono: "Courier New", Courier, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 2px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f0f0e;
+      --surface: #171715;
+      --surface-alt: #21211e;
+      --fg: #f0eee8;
+      --fg-muted: #9e9b92;
+      --border: #e5e2d8;
+      --border-soft: #363530;
+      --accent: #f0eee8;
+      --accent-fg: #0f0f0e;
+      --ok: #4cc37a;
+      --warn: #e6a23c;
+      --err: #ef5e5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-serif);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Typography helpers */
+    .mono {
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+    }
+
+    .serif {
+      font-family: var(--font-serif);
+    }
+
+    .muted {
+      color: var(--fg-muted);
+    }
+
+    .small {
+      font-size: 0.8rem;
+    }
+
+    .xs {
+      font-size: 0.72rem;
+    }
+
+    /* App Container */
+    .app-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border-soft);
+      border-right: 1px solid var(--border-soft);
+      background: var(--bg);
+    }
+
+    @media (max-width: 780px) {
+      .app-shell {
+        border-left: none;
+        border-right: none;
+      }
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 500;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    @media (max-width: 480px) {
+      .brand-sub { display: none; }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.25rem 0.55rem;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--fg-muted);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .dot.pulse {
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    /* Persistent Sharing Banner */
+    .sharing-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 1.25rem;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sharing-banner.visible {
+      display: flex;
+    }
+
+    .sharing-banner .btn-inline {
+      background: transparent;
+      color: var(--accent-fg);
+      border: 1px solid var(--accent-fg);
+      padding: 0.28rem 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      border-radius: var(--radius);
+    }
+
+    .sharing-banner .btn-inline:hover {
+      opacity: 0.8;
+    }
+
+    /* Underline Navigation Tabs */
+    .tab-nav {
+      display: flex;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--bg);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-btn {
+      flex: 1 1 0;
+      min-width: 78px;
+      padding: 0.85rem 0.5rem;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--fg);
+    }
+
+    .tab-btn.active {
+      color: var(--fg);
+      border-bottom-color: var(--border);
+      font-weight: 700;
+    }
+
+    /* Main Content Area */
+    .main-content {
+      flex: 1;
+      padding: 1.5rem 1.25rem 2.5rem;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Editorial Sections & Cards */
+    .section {
+      margin-bottom: 1.75rem;
+    }
+
+    .section-title {
+      font-family: var(--font-serif);
+      font-size: 1.45rem;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.45rem;
+    }
+
+    .section-lead {
+      font-family: var(--font-serif);
+      font-size: 0.96rem;
+      color: var(--fg-muted);
+      margin-bottom: 1.25rem;
+      max-width: 62ch;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-soft {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--fg-muted);
+      margin-bottom: 0.65rem;
+      display: block;
+    }
+
+    /* Notice / Alert Boxes */
+    .notice {
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border-soft);
+      border-left: 3px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.86rem;
+      margin-bottom: 1rem;
+      border-radius: var(--radius);
+    }
+
+    .notice.ok { border-left-color: var(--ok); }
+    .notice.warn { border-left-color: var(--warn); }
+    .notice.err { border-left-color: var(--err); color: var(--err); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.7rem 1.15rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--fg);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+      min-height: 42px;
+      touch-action: manipulation;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-alt);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--border);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.88;
+      background: var(--accent);
+    }
+
+    .btn-danger {
+      border-color: var(--err);
+      color: var(--err);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--err);
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 0.35rem 0.65rem;
+      min-height: 32px;
+      font-size: 0.72rem;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Inputs */
+    .input, .textarea {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--fg);
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      outline: none;
+    }
+
+    .input:focus, .textarea:focus {
+      border-color: var(--border);
+    }
+
+    .field {
+      margin-bottom: 1rem;
+    }
+
+    .field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 560px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Key-Value Stats Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .metric-box {
+      border: 1px solid var(--border-soft);
+      background: var(--surface);
+      padding: 0.75rem 0.85rem;
+      border-radius: var(--radius);
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--fg-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    /* Map */
+    .map-wrapper {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--surface-alt);
+      height: 400px;
+      width: 100%;
+    }
+
+    @media (max-width: 560px) {
+      .map-wrapper { height: 340px; }
+    }
+
+    .map-wrapper.fullscreen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2000;
+      border: none;
+      border-radius: 0;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    [data-theme="dark"] .leaflet-tile-pane {
+      filter: grayscale(100%) invert(92%) contrast(90%);
+    }
+
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Tables / Lists */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .data-table th, .data-table td {
+      text-align: left;
+      padding: 0.6rem 0.5rem;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+
+    .data-table th {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg-muted);
+      font-weight: 400;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .broker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--border-soft);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .broker-row:last-child {
+      border-bottom: none;
+    }
+
+    .broker-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .broker-name {
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .broker-url {
+      color: var(--fg-muted);
+      font-size: 0.7rem;
+      word-break: break-all;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      padding: 0.18rem 0.45rem;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      white-space: nowrap;
+    }
+
+    /* Event Log */
+    .log-box {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 0.75rem;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .log-entry {
+      border-bottom: 1px dashed var(--border-soft);
+      padding: 0.2rem 0;
+      word-break: break-word;
+    }
+
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: var(--fg-muted); margin-right: 0.45rem; }
+
+    /* Footer */
+    .app-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--border-soft);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--fg-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .hidden { display: none !important; }
+    .divider { border: none; border-top: 1px solid var(--border-soft); margin: 1.25rem 0; }
+
+    /* Inline Toast Message */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.6rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      z-index: 3000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-title">LOC // P2P</span>
+        <span class="brand-sub">encrypted live location</span>
+      </div>
+      <div class="header-actions">
+        <span class="status-pill" id="globalStatusPill">
+          <span class="dot" id="globalStatusDot"></span>
+          <span id="globalStatusText">IDLE</span>
+        </span>
+        <button class="btn btn-sm" id="themeToggleBtn" aria-label="Toggle Theme">DARK</button>
+      </div>
+    </header>
+
+    <!-- Persistent Sharing Indicator Banner -->
+    <div class="sharing-banner" id="sharingBanner">
+      <span>● SHARING LIVE LOCATION · <span id="bannerViewers">0</span> VIEWER(S)</span>
+      <button class="btn-inline" id="bannerStopBtn">STOP SHARING</button>
+    </div>
+
+    <!-- Underline Tabs -->
+    <nav class="tab-nav" role="tablist">
+      <button class="tab-btn active" data-tab="share" role="tab" aria-selected="true">Share</button>
+      <button class="tab-btn" data-tab="map" role="tab" aria-selected="false">Map</button>
+      <button class="tab-btn" data-tab="status" role="tab" aria-selected="false">Status</button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Settings</button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- Global inline alert slot -->
+      <div id="globalAlert" class="notice err hidden" role="alert"></div>
+
+      <!-- TAB 1: SHARE -->
+      <section id="tab-share" class="tab-panel active">
+        <div class="section">
+          <h1 class="section-title" id="shareHeading">Peer-to-Peer Location Sharing</h1>
+          <p class="section-lead" id="shareLead">
+            Share your live GPS coordinates directly with invited viewers over encrypted WebRTC DataChannels.
+            Public MQTT brokers are used solely for AES-256-GCM encrypted signaling—coordinates never touch a broker.
+          </p>
+        </div>
+
+        <!-- Sender Idle View -->
+        <div id="senderIdlePanel" class="card">
+          <span class="card-label">Sender Session</span>
+          <p class="small muted" style="margin-bottom: 1rem;">
+            Starting a session requests browser Geolocation permission, generates a 128-bit room ID and 256-bit
+            encryption key locally, and creates an invitation link with the key stored only in the URL fragment (<code>#</code>).
+          </p>
+          <button class="btn btn-primary btn-full" id="startSharingBtn">Start Sharing Live Location</button>
+        </div>
+
+        <!-- Sender Active View -->
+        <div id="senderActivePanel" class="card hidden">
+          <span class="card-label">Active Broadcast</span>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">Room ID</div>
+              <div class="metric-val" id="senderRoomId">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Connected Viewers</div>
+              <div class="metric-val" id="senderViewerCount">0</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Active Brokers</div>
+              <div class="metric-val" id="senderBrokerCount">0 / 0</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inviteUrlInput">Invitation Link (Key in URL Fragment)</label>
+            <input type="text" id="inviteUrlInput" class="input" readonly />
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 1rem;">
+            <button class="btn btn-primary" id="copyInviteBtn">Copy Invitation</button>
+            <button class="btn" id="nativeShareBtn">Share Link</button>
+            <button class="btn" id="goMapFromSenderBtn">Open Map</button>
+          </div>
+
+          <hr class="divider" />
+          <div class="btn-row" style="justify-content: space-between; align-items: center;">
+            <span class="xs mono muted">Stopping revokes the room & wipes in-memory keys.</span>
+            <button class="btn btn-danger" id="stopSharingBtn">Stop Sharing</button>
+          </div>
+        </div>
+
+        <!-- Viewer Join View (shown when URL contains #room=...&key=...) -->
+        <div id="viewerJoinPanel" class="card hidden">
+          <span class="card-label">Invitation Detected</span>
+          <div class="notice">
+            You are joining a live location session. Once connected, you will receive the sender's live GPS location
+            directly via encrypted peer-to-peer WebRTC.
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">Room ID</div>
+              <div class="metric-val" id="viewerRoomIdPreview">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Encryption</div>
+              <div class="metric-val">AES-256-GCM</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="viewerJoinBtn">Join Session</button>
+            <button class="btn" id="viewerLeaveInitBtn">Dismiss</button>
+          </div>
+        </div>
+
+        <!-- Viewer Active View -->
+        <div id="viewerActivePanel" class="card hidden">
+          <span class="card-label">Viewing Live Location</span>
+          <div id="viewerStatusNotice" class="notice">Connecting to signaling brokers…</div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">Connection</div>
+              <div class="metric-val" id="viewerConnState">Connecting</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Sender Sharing</div>
+              <div class="metric-val" id="viewerSenderState">Waiting</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Last Update</div>
+              <div class="metric-val" id="viewerLastUpdate">—</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="goMapFromViewerBtn">View on Map</button>
+            <button class="btn btn-danger" id="viewerLeaveBtn">Leave Session</button>
+          </div>
+        </div>
+
+        <!-- Privacy Reminder -->
+        <div class="card-soft">
+          <span class="card-label">Privacy & Relay Notice</span>
+          <p class="xs muted serif">
+            Public MQTT brokers act as untrusted signaling relays. Although every signaling message is encrypted with
+            AES-256-GCM (fresh 96-bit IV per message), brokers can still observe metadata such as timestamps, IP addresses,
+            room topic hashes, and message sizes. No location history is stored in memory or browser storage.
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB 2: MAP -->
+      <section id="tab-map" class="tab-panel">
+        <div class="map-toolbar">
+          <div>
+            <h2 class="serif" style="font-size: 1.25rem; font-weight: 400;">Live Map</h2>
+            <span class="xs mono muted" id="mapSubStatus">Awaiting coordinates</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-sm" id="autoCenterBtn">Auto-Center: ON</button>
+            <button class="btn btn-sm" id="fullscreenMapBtn">Fullscreen</button>
+          </div>
+        </div>
+
+        <div id="mapStaleWarning" class="notice warn hidden">
+          Location data is stale (&gt;30s since last update). Sender may be offline or in a poor signal area.
+        </div>
+
+        <div class="map-wrapper" id="mapWrapper">
+          <div id="map"></div>
+        </div>
+
+        <div class="metrics-grid" style="margin-top: 1rem;">
+          <div class="metric-box">
+            <div class="metric-label">Coordinates</div>
+            <div class="metric-val" id="mapCoords">— , —</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Accuracy</div>
+            <div class="metric-val" id="mapAccuracy">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Last Updated</div>
+            <div class="metric-val" id="mapLastUpdated">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: STATUS -->
+      <section id="tab-status" class="tab-panel">
+        <div class="section">
+          <h2 class="section-title">Network &amp; Peer Status</h2>
+          <p class="section-lead">
+            Live telemetry for multi-broker MQTT signaling redundancy and WebRTC peer-to-peer data channels.
+          </p>
+        </div>
+
+        <!-- Broker Status Card -->
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
+            <span class="card-label" style="margin-bottom: 0;">Signaling Brokers</span>
+            <span class="mono xs" id="statusActiveBrokers">0 connected</span>
+          </div>
+          <div id="commonBrokerBanner" class="notice hidden" style="margin-bottom: 0.75rem;"></div>
+          <div id="brokerStatusList"></div>
+        </div>
+
+        <!-- WebRTC Peers Card -->
+        <div class="card">
+          <span class="card-label">WebRTC Peer Connections</span>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Peer ID</th>
+                  <th>Connection</th>
+                  <th>ICE</th>
+                  <th>DataChannel</th>
+                </tr>
+              </thead>
+              <tbody id="peerTableBody">
+                <tr>
+                  <td colspan="4" class="muted">No active peer connections.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Event Log -->
+        <div class="card-soft">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <span class="card-label" style="margin-bottom: 0;">Sanitized Event Log</span>
+            <button class="btn btn-sm" id="clearLogBtn">Clear</button>
+          </div>
+          <div class="log-box" id="eventLog"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="section">
+          <h2 class="section-title">Configuration</h2>
+          <p class="section-lead">
+            Customize signaling brokers, NAT traversal servers, update intervals, and map tiles.
+            Settings are stored locally in your browser.
+          </p>
+        </div>
+
+        <!-- Brokers Editor -->
+        <div class="card">
+          <span class="card-label">MQTT-over-WSS Brokers</span>
+          <div id="settingsBrokerList" style="margin-bottom: 1rem;"></div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom: 0;">
+              <label for="newBrokerName">Broker Name</label>
+              <input type="text" id="newBrokerName" class="input" placeholder="e.g. Custom WSS" />
+            </div>
+            <div class="field" style="margin-bottom: 0;">
+              <label for="newBrokerUrl">WebSocket URL (wss://)</label>
+              <input type="url" id="newBrokerUrl" class="input" placeholder="wss://host:port/mqtt" />
+            </div>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <button class="btn btn-sm" id="addBrokerBtn">+ Add Broker</button>
+            <button class="btn btn-sm" id="resetBrokersBtn">Reset Defaults</button>
+          </div>
+        </div>
+
+        <!-- WebRTC ICE / STUN / TURN -->
+        <div class="card">
+          <span class="card-label">WebRTC ICE Servers (STUN / TURN)</span>
+          <div class="field">
+            <label for="stunUrlsInput">STUN Server URLs (comma-separated)</label>
+            <input type="text" id="stunUrlsInput" class="input" />
+          </div>
+          <div class="field">
+            <label for="turnUrlInput">Optional TURN Server URL</label>
+            <input type="text" id="turnUrlInput" class="input" placeholder="turn:turn.example.com:3478" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="turnUserInput">TURN Username</label>
+              <input type="text" id="turnUserInput" class="input" />
+            </div>
+            <div class="field">
+              <label for="turnPassInput">TURN Credential</label>
+              <input type="password" id="turnPassInput" class="input" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Location & Map -->
+        <div class="card">
+          <span class="card-label">Location &amp; Map</span>
+          <div class="grid-2">
+            <div class="field">
+              <label for="updateIntervalInput">Update Interval (seconds)</label>
+              <input type="number" id="updateIntervalInput" class="input" min="2" max="120" step="1" />
+            </div>
+            <div class="field">
+              <label for="tileUrlInput">OpenStreetMap Tile URL</label>
+              <input type="text" id="tileUrlInput" class="input" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+            <button class="btn" id="settingsThemeBtn">Toggle Light / Dark</button>
+          </div>
+        </div>
+
+        <!-- Privacy & Caveats -->
+        <div class="card-soft">
+          <span class="card-label">Privacy &amp; Technical Limitations</span>
+          <p class="small muted serif" style="margin-bottom: 0.5rem;">
+            <strong>End-to-End Encryption:</strong> Signaling payloads are encrypted with Web Crypto AES-256-GCM using a
+            256-bit key held exclusively in memory and the invitation URL fragment (<code>#key=...</code>).
+            Raw keys are never logged or transmitted to MQTT brokers.
+          </p>
+          <p class="small muted serif" style="margin-bottom: 0.5rem;">
+            <strong>Broker Metadata:</strong> Public MQTT brokers are untrusted relays. They can observe connection
+            metadata (client IP address, timestamps, topic ID, and ciphertext length).
+          </p>
+          <p class="small muted serif">
+            <strong>NAT Traversal:</strong> Direct peer-to-peer WebRTC works across most home and mobile networks using
+            STUN. Strict corporate firewalls or symmetric NATs may require configuring a TURN relay server above.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <span>AES-256-GCM · WEBRTC DATACHANNEL · NO GPS ON MQTT</span>
+      <span id="footerPeerId">ID: —</span>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- External Libraries (CDN, no Node.js required) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. CONSTANTS & DEFAULT CONFIGURATION
+         ===================================================================== */
+      const PROTOCOL_PREFIX = 'e2ee-loc/v1';
+      const MSG_TTL_MS = 90 * 1000;            // Reject messages older/expired beyond 90s
+      const MAX_PAYLOAD_BYTES = 24 * 1024;     // 24 KB max encrypted envelope size
+      const MAX_SEEN_IDS = 1500;               // Bounded deduplication cache
+      const RATE_LIMIT_MAX = 40;               // Max signaling msgs per peer per window
+      const RATE_LIMIT_WINDOW_MS = 10 * 1000;  // 10s rate limit window
+      const STALE_LOC_MS = 30 * 1000;          // 30s stale location warning threshold
+      const HEARTBEAT_INTERVAL_MS = 15 * 1000; // Signaling heartbeat
+      const SETTINGS_KEY = 'loc_p2p_settings_v1';
+
+      const DEFAULT_BROKERS = [
+        { id: 'emqx', name: 'EMQX Public', url: 'wss://broker.emqx.io:8084/mqtt', enabled: true },
+        { id: 'hivemq', name: 'HiveMQ Public', url: 'wss://broker.hivemq.com:8884/mqtt', enabled: true },
+        { id: 'mosquitto', name: 'Mosquitto Test', url: 'wss://test.mosquitto.org:8081/mqtt', enabled: true }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        brokers: DEFAULT_BROKERS,
+        stunUrls: 'stun:stun.l.google.com:19302, stun:stun1.l.google.com:19302',
+        turnUrl: '',
+        turnUser: '',
+        turnPass: '',
+        updateIntervalSec: 10,
+        tileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        theme: 'light'
+      };
+
+      /* =====================================================================
+         2. APPLICATION STATE (Keys & GPS never persisted)
+         ===================================================================== */
+      const state = {
+        settings: loadSettings(),
+        role: 'idle',            // 'idle' | 'sender' | 'viewer'
+        peerId: randomHex(6),
+        roomId: null,
+        roomSecretB64: null,     // In-memory only, wiped on stop/leave
+        cryptoKey: null,         // AES-256-GCM CryptoKey, wiped on stop/leave
+        topic: null,
+
+        // Multi-broker state: Map<brokerId, BrokerRuntime>
+        brokers: new Map(),
+        remoteBrokerIds: new Set(),
+
+        // Replay, dedupe & rate limit
+        seenMsgIds: new Map(),
+        peerRates: new Map(),
+
+        // WebRTC peers: Map<peerId, PeerEntry>
+        peers: new Map(),
+
+        // Geolocation
+        watchId: null,
+        lastLocation: null,      // { lat, lng, acc, ts } (no history kept)
+        lastSentLocTs: 0,
+        heartbeatTimer: null,
+        staleCheckTimer: null,
+
+        // Map
+        map: null,
+        tileLayer: null,
+        marker: null,
+        accuracyCircle: null,
+        autoCenter: true,
+        mapFullscreen: false
+      };
+
+      /* =====================================================================
+         3. DOM REFERENCES
+         ===================================================================== */
+      const $ = (id) => document.getElementById(id);
+
+      const dom = {
+        globalStatusDot: $('globalStatusDot'),
+        globalStatusText: $('globalStatusText'),
+        themeToggleBtn: $('themeToggleBtn'),
+        sharingBanner: $('sharingBanner'),
+        bannerViewers: $('bannerViewers'),
+        bannerStopBtn: $('bannerStopBtn'),
+        globalAlert: $('globalAlert'),
+
+        senderIdlePanel: $('senderIdlePanel'),
+        senderActivePanel: $('senderActivePanel'),
+        viewerJoinPanel: $('viewerJoinPanel'),
+        viewerActivePanel: $('viewerActivePanel'),
+        startSharingBtn: $('startSharingBtn'),
+        stopSharingBtn: $('stopSharingBtn'),
+        senderRoomId: $('senderRoomId'),
+        senderViewerCount: $('senderViewerCount'),
+        senderBrokerCount: $('senderBrokerCount'),
+        inviteUrlInput: $('inviteUrlInput'),
+        copyInviteBtn: $('copyInviteBtn'),
+        nativeShareBtn: $('nativeShareBtn'),
+        goMapFromSenderBtn: $('goMapFromSenderBtn'),
+
+        viewerRoomIdPreview: $('viewerRoomIdPreview'),
+        viewerJoinBtn: $('viewerJoinBtn'),
+        viewerLeaveInitBtn: $('viewerLeaveInitBtn'),
+        viewerLeaveBtn: $('viewerLeaveBtn'),
+        viewerStatusNotice: $('viewerStatusNotice'),
+        viewerConnState: $('viewerConnState'),
+        viewerSenderState: $('viewerSenderState'),
+        viewerLastUpdate: $('viewerLastUpdate'),
+        goMapFromViewerBtn: $('goMapFromViewerBtn'),
+
+        mapSubStatus: $('mapSubStatus'),
+        autoCenterBtn: $('autoCenterBtn'),
+        fullscreenMapBtn: $('fullscreenMapBtn'),
+        mapStaleWarning: $('mapStaleWarning'),
+        mapWrapper: $('mapWrapper'),
+        mapCoords: $('mapCoords'),
+        mapAccuracy: $('mapAccuracy'),
+        mapLastUpdated: $('mapLastUpdated'),
+
+        statusActiveBrokers: $('statusActiveBrokers'),
+        commonBrokerBanner: $('commonBrokerBanner'),
+        brokerStatusList: $('brokerStatusList'),
+        peerTableBody: $('peerTableBody'),
+        eventLog: $('eventLog'),
+        clearLogBtn: $('clearLogBtn'),
+
+        settingsBrokerList: $('settingsBrokerList'),
+        newBrokerName: $('newBrokerName'),
+        newBrokerUrl: $('newBrokerUrl'),
+        addBrokerBtn: $('addBrokerBtn'),
+        resetBrokersBtn: $('resetBrokersBtn'),
+        stunUrlsInput: $('stunUrlsInput'),
+        turnUrlInput: $('turnUrlInput'),
+        turnUserInput: $('turnUserInput'),
+        turnPassInput: $('turnPassInput'),
+        updateIntervalInput: $('updateIntervalInput'),
+        tileUrlInput: $('tileUrlInput'),
+        saveSettingsBtn: $('saveSettingsBtn'),
+        settingsThemeBtn: $('settingsThemeBtn'),
+
+        footerPeerId: $('footerPeerId'),
+        toast: $('toast')
+      };
+
+      /* =====================================================================
+         4. UTILITIES & CRYPTO (Web Crypto AES-256-GCM)
+         ===================================================================== */
+      function randomBytes(len) {
+        const buf = new Uint8Array(len);
+        crypto.getRandomValues(buf);
+        return buf;
+      }
+
+      function randomHex(byteLen) {
+        return Array.from(randomBytes(byteLen))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      function bytesToB64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function b64UrlToBytes(str) {
+        const padLen = (4 - (str.length % 4)) % 4;
+        const b64 = (str + '='.repeat(padLen)).replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          out[i] = bin.charCodeAt(i);
+        }
+        return out;
+      }
+
+      async function importRoomKey(secretB64Url) {
+        const raw = b64UrlToBytes(secretB64Url);
+        if (raw.byteLength !== 32) {
+          throw new Error('Invalid key length (expected 256-bit key).');
+        }
+        return crypto.subtle.importKey(
+          'raw',
+          raw,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptEnvelope(payloadObj) {
+        if (!state.cryptoKey) throw new Error('No encryption key loaded.');
+        const iv = randomBytes(12); // Fresh 96-bit IV per message
+        const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
+        const ctBuffer = await crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          state.cryptoKey,
+          encoded
+        );
+        return JSON.stringify({
+          iv: bytesToB64Url(iv),
+          ct: bytesToB64Url(new Uint8Array(ctBuffer))
+        });
+      }
+
+      async function decryptEnvelope(rawStr) {
+        if (!state.cryptoKey) throw new Error('No encryption key loaded.');
+        if (rawStr.length > MAX_PAYLOAD_BYTES) {
+          throw new Error('Payload exceeds size limit.');
+        }
+        const parsed = JSON.parse(rawStr);
+        if (!parsed || typeof parsed.iv !== 'string' || typeof parsed.ct !== 'string') {
+          throw new Error('Malformed encrypted envelope.');
+        }
+        const iv = b64UrlToBytes(parsed.iv);
+        const ct = b64UrlToBytes(parsed.ct);
+        if (iv.byteLength !== 12) {
+          throw new Error('Invalid IV length.');
+        }
+        const plainBuffer = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv },
+          state.cryptoKey,
+          ct
+        );
+        return JSON.parse(new TextDecoder().decode(plainBuffer));
+      }
+
+      function loadSettings() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+          if (!saved) return structuredClone(DEFAULT_SETTINGS);
+          return {
+            ...structuredClone(DEFAULT_SETTINGS),
+            ...saved,
+            brokers: Array.isArray(saved.brokers) && saved.brokers.length
+              ? saved.brokers
+              : structuredClone(DEFAULT_BROKERS)
+          };
+        } catch {
+          return structuredClone(DEFAULT_SETTINGS);
+        }
+      }
+
+      function saveSettingsToStorage() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+        } catch {
+          logEvent('Warning: Could not save settings to localStorage.');
+        }
+      }
+
+      function showToast(msg) {
+        dom.toast.textContent = msg;
+        dom.toast.classList.add('show');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => dom.toast.classList.remove('show'), 2600);
+      }
+
+      function setGlobalAlert(msg) {
+        if (!msg) {
+          dom.globalAlert.textContent = '';
+          dom.globalAlert.classList.add('hidden');
+        } else {
+          dom.globalAlert.textContent = msg;
+          dom.globalAlert.classList.remove('hidden');
+        }
+      }
+
+      function logEvent(msg) {
+        const now = new Date().toLocaleTimeString([], { hour12: false });
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<span class="log-time">[${now}]</span><span>${escapeHtml(msg)}</span>`;
+        dom.eventLog.prepend(entry);
+        while (dom.eventLog.children.length > 80) {
+          dom.eventLog.lastChild.remove();
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatTimeAgo(ts) {
+        if (!ts) return '—';
+        const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diff < 5) return 'just now';
+        if (diff < 60) return `${diff}s ago`;
+        return `${Math.floor(diff / 60)}m ${diff % 60}s ago`;
+      }
+
+      /* =====================================================================
+         5. THEME & NAVIGATION
+         ===================================================================== */
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        dom.themeToggleBtn.textContent = theme === 'dark' ? 'LIGHT' : 'DARK';
+        state.settings.theme = theme;
+        saveSettingsToStorage();
+      }
+
+      function toggleTheme() {
+        applyTheme(state.settings.theme === 'dark' ? 'light' : 'dark');
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.id === `tab-${tabName}`);
+        });
+        if (tabName === 'map') {
+          initMapIfNeeded();
+          setTimeout(() => {
+            if (state.map) state.map.invalidateSize();
+          }, 80);
+        }
+      }
+
+      /* =====================================================================
+         6. MULTI-BROKER MQTT SIGNALING (REDUNDANCY + BACKOFF)
+         ===================================================================== */
+      function getHealthyBrokerIds() {
+        const ids = [];
+        state.brokers.forEach((b, id) => {
+          if (b.status === 'connected' && b.client && b.client.connected) {
+            ids.push(id);
+          }
+        });
+        return ids;
+      }
+
+      function connectAllBrokers() {
+        disconnectAllBrokers();
+        const enabled = state.settings.brokers.filter((b) => b.enabled);
+        if (enabled.length === 0) {
+          setGlobalAlert('No MQTT brokers enabled. Enable at least one broker in Settings.');
+          return;
+        }
+        enabled.forEach((cfg) => {
+          const runtime = {
+            ...cfg,
+            status: 'connecting',
+            client: null,
+            retryAttempt: 0,
+            reconnectTimer: null,
+            connectTimeout: null,
+            lastError: ''
+          };
+          state.brokers.set(cfg.id, runtime);
+          connectSingleBroker(runtime);
+        });
+        renderBrokerStatus();
+      }
+
+      function connectSingleBroker(b) {
+        if (!state.topic) return;
+        clearTimeout(b.reconnectTimer);
+        clearTimeout(b.connectTimeout);
+
+        if (b.client) {
+          try { b.client.end(true); } catch {}
+          b.client = null;
+        }
+
+        b.status = b.retryAttempt > 0 ? 'reconnecting' : 'connecting';
+        renderBrokerStatus();
+
+        let client;
+        try {
+          client = mqtt.connect(b.url, {
+            clientId: `loc_${state.peerId}_${randomHex(3)}`,
+            clean: true,
+            reconnectPeriod: 0, // Managed manually with exponential backoff + jitter
+            connectTimeout: 8000,
+            keepalive: 30
+          });
+        } catch (err) {
+          b.status = 'offline';
+          b.lastError = err.message || 'Invalid broker URL';
+          scheduleBrokerReconnect(b);
+          renderBrokerStatus();
+          return;
+        }
+
+        b.client = client;
+
+        b.connectTimeout = setTimeout(() => {
+          if (b.status !== 'connected') {
+            b.lastError = 'Connection timeout';
+            b.status = 'offline';
+            try { client.end(true); } catch {}
+            scheduleBrokerReconnect(b);
+            renderBrokerStatus();
+          }
+        }, 9500);
+
+        client.on('connect', () => {
+          clearTimeout(b.connectTimeout);
+          b.status = 'connected';
+          b.retryAttempt = 0;
+          b.lastError = '';
+          client.subscribe(state.topic, { qos: 0 }, (err) => {
+            if (err) {
+              b.lastError = 'Subscribe error';
+              logEvent(`Broker ${b.name}: subscribe failed`);
+            } else {
+              logEvent(`Broker ${b.name}: connected & subscribed`);
+              if (state.role === 'viewer') {
+                sendJoinAnnouncement();
+              }
+            }
+            renderBrokerStatus();
+          });
+          renderBrokerStatus();
+        });
+
+        client.on('message', (topic, payload) => {
+          if (topic !== state.topic) return;
+          handleIncomingMqttMessage(payload.toString(), b.id);
+        });
+
+        client.on('error', (err) => {
+          b.lastError = err && err.message ? err.message : 'Socket error';
+          b.status = 'offline';
+          renderBrokerStatus();
+        });
+
+        client.on('close', () => {
+          clearTimeout(b.connectTimeout);
+          if (state.topic && state.brokers.has(b.id)) {
+            b.status = 'offline';
+            scheduleBrokerReconnect(b);
+            renderBrokerStatus();
+          }
+        });
+      }
+
+      function scheduleBrokerReconnect(b) {
+        if (!state.topic || !state.brokers.has(b.id)) return;
+        clearTimeout(b.reconnectTimer);
+        b.retryAttempt = Math.min(b.retryAttempt + 1, 8);
+        const base = Math.min(1000 * Math.pow(2, b.retryAttempt - 1), 30000);
+        const jitter = Math.floor(Math.random() * 1200);
+        const delay = base + jitter;
+        b.reconnectTimer = setTimeout(() => {
+          if (state.topic && state.brokers.has(b.id)) {
+            connectSingleBroker(b);
+          }
+        }, delay);
+      }
+
+      function disconnectAllBrokers() {
+        state.brokers.forEach((b) => {
+          clearTimeout(b.reconnectTimer);
+          clearTimeout(b.connectTimeout);
+          if (b.client) {
+            try { b.client.end(true); } catch {}
+          }
+        });
+        state.brokers.clear();
+        renderBrokerStatus();
+      }
+
+      async function publishSignal(type, to = '*', data = {}) {
+        if (!state.topic || !state.cryptoKey) return;
+        const healthy = getHealthyBrokerIds();
+        if (healthy.length === 0) {
+          logEvent(`Signal ${type} skipped: no connected brokers`);
+          return;
+        }
+        const now = Date.now();
+        const envelope = {
+          id: randomHex(8),
+          type,
+          from: state.peerId,
+          to,
+          ts: now,
+          exp: now + MSG_TTL_MS,
+          brokers: healthy,
+          data
+        };
+
+        let encrypted;
+        try {
+          encrypted = await encryptEnvelope(envelope);
+        } catch (err) {
+          logEvent('Encryption error: failed to seal signaling message.');
+          return;
+        }
+
+        healthy.forEach((id) => {
+          const b = state.brokers.get(id);
+          if (b && b.client && b.client.connected) {
+            try {
+              b.client.publish(state.topic, encrypted, { qos: 0 });
+            } catch {
+              logEvent(`Publish failed on broker ${b.name}`);
+            }
+          }
+        });
+      }
+
+      function checkRateLimit(peerId) {
+        const now = Date.now();
+        let arr = state.peerRates.get(peerId) || [];
+        arr = arr.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+        if (arr.length >= RATE_LIMIT_MAX) return false;
+        arr.push(now);
+        state.peerRates.set(peerId, arr);
+        return true;
+      }
+
+      function markSeenMsg(msgId) {
+        if (state.seenMsgIds.has(msgId)) return false;
+        state.seenMsgIds.set(msgId, Date.now());
+        if (state.seenMsgIds.size > MAX_SEEN_IDS) {
+          const oldestKey = state.seenMsgIds.keys().next().value;
+          state.seenMsgIds.delete(oldestKey);
+        }
+        return true;
+      }
+
+      async function handleIncomingMqttMessage(rawStr, viaBrokerId) {
+        if (!state.cryptoKey) return;
+        let msg;
+        try {
+          msg = await decryptEnvelope(rawStr);
+        } catch {
+          logEvent(`Rejected unreadable/tampered signaling frame (via ${viaBrokerId}).`);
+          return;
+        }
+
+        // Validate schema
+        if (!msg || typeof msg.id !== 'string' || typeof msg.type !== 'string' || typeof msg.from !== 'string') {
+          return;
+        }
+        if (msg.from === state.peerId) return; // Ignore own echo
+        if (msg.to !== '*' && msg.to !== state.peerId) return;
+
+        // Deduplicate across multiple brokers
+        if (!markSeenMsg(msg.id)) return;
+
+        // Reject stale or expired messages
+        const now = Date.now();
+        if (typeof msg.ts !== 'number' || typeof msg.exp !== 'number') return;
+        if (now > msg.exp || Math.abs(now - msg.ts) > MSG_TTL_MS) {
+          logEvent(`Dropped expired signaling message (${msg.type}).`);
+          return;
+        }
+
+        // Basic rate limiting per peer
+        if (!checkRateLimit(msg.from)) {
+          logEvent(`Rate-limited peer ${msg.from}.`);
+          return;
+        }
+
+        // Track remote advertised brokers for common-broker check
+        if (Array.isArray(msg.brokers)) {
+          msg.brokers.forEach((bid) => state.remoteBrokerIds.add(bid));
+          renderBrokerStatus();
+        }
+
+        handleSignal(msg);
+      }
+
+      /* =====================================================================
+         7. WEBRTC PEER-TO-PEER SIGNALING & DATACHANNELS
+         ===================================================================== */
+      function buildIceServers() {
+        const iceServers = [];
+        const stuns = (state.settings.stunUrls || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (stuns.length) {
+          iceServers.push({ urls: stuns });
+        }
+        if (state.settings.turnUrl && state.settings.turnUrl.trim()) {
+          const turn = { urls: state.settings.turnUrl.trim() };
+          if (state.settings.turnUser) turn.username = state.settings.turnUser;
+          if (state.settings.turnPass) turn.credential = state.settings.turnPass;
+          iceServers.push(turn);
+        }
+        return iceServers;
+      }
+
+      function createPeerEntry(remotePeerId) {
+        const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
+        const entry = {
+          peerId: remotePeerId,
+          pc,
+          dc: null,
+          pendingIce: [],
+          connState: pc.connectionState || 'new',
+          iceState: pc.iceConnectionState || 'new',
+          dcState: 'closed',
+          timeoutTimer: null
+        };
+
+        pc.onicecandidate = (e) => {
+          if (e.candidate) {
+            publishSignal('ice', remotePeerId, { candidate: e.candidate });
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          entry.connState = pc.connectionState;
+          if (entry.connState === 'connected') {
+            clearTimeout(entry.timeoutTimer);
+            if (state.role === 'viewer') {
+              dom.viewerConnState.textContent = 'Connected (P2P)';
+              dom.viewerStatusNotice.textContent = 'Encrypted peer-to-peer WebRTC link established.';
+              dom.viewerStatusNotice.className = 'notice ok';
+            }
+          } else if (entry.connState === 'failed' || entry.connState === 'disconnected') {
+            if (state.role === 'viewer') {
+              dom.viewerConnState.textContent = entry.connState;
+              dom.viewerStatusNotice.textContent = 'WebRTC link interrupted. Attempting recovery…';
+              dom.viewerStatusNotice.className = 'notice warn';
+            }
+          } else if (entry.connState === 'closed') {
+            removePeer(remotePeerId);
+          }
+          renderPeerTable();
+          updateCountsUI();
+        };
+
+        pc.oniceconnectionstatechange = () => {
+          entry.iceState = pc.iceConnectionState;
+          if (entry.iceState === 'failed' && state.role === 'sender') {
+            logEvent(`ICE failed for viewer ${remotePeerId}; restarting ICE.`);
+            try { pc.restartIce(); } catch {}
+          }
+          renderPeerTable();
+        };
+
+        entry.timeoutTimer = setTimeout(() => {
+          if (entry.connState !== 'connected') {
+            logEvent(`WebRTC timeout with peer ${remotePeerId}.`);
+            if (state.role === 'viewer') {
+              dom.viewerStatusNotice.textContent = 'WebRTC/ICE connection timeout. A TURN server may be required on this network.';
+              dom.viewerStatusNotice.className = 'notice warn';
+            }
+          }
+        }, 25000);
+
+        state.peers.set(remotePeerId, entry);
+        renderPeerTable();
+        updateCountsUI();
+        return entry;
+      }
+
+      function attachDataChannel(entry, dc) {
+        entry.dc = dc;
+        entry.dcState = dc.readyState;
+
+        dc.onopen = () => {
+          entry.dcState = dc.readyState;
+          logEvent(`DataChannel open with ${entry.peerId}`);
+          if (state.role === 'sender' && state.lastLocation) {
+            sendLocationToPeer(entry, state.lastLocation);
+          }
+          renderPeerTable();
+          updateCountsUI();
+        };
+
+        dc.onclose = () => {
+          entry.dcState = dc.readyState;
+          renderPeerTable();
+          updateCountsUI();
+        };
+
+        dc.onmessage = (e) => {
+          if (state.role !== 'viewer') return;
+          try {
+            const payload = JSON.parse(e.data);
+            if (payload && payload.type === 'loc' && typeof payload.lat === 'number' && typeof payload.lng === 'number') {
+              handleViewerLocationUpdate(payload);
+            }
+          } catch {
+            logEvent('Ignored malformed DataChannel message.');
+          }
+        };
+      }
+
+      function removePeer(remotePeerId) {
+        const entry = state.peers.get(remotePeerId);
+        if (!entry) return;
+        clearTimeout(entry.timeoutTimer);
+        try { if (entry.dc) entry.dc.close(); } catch {}
+        try { entry.pc.close(); } catch {}
+        state.peers.delete(remotePeerId);
+        renderPeerTable();
+        updateCountsUI();
+      }
+
+      function closeAllPeers() {
+        Array.from(state.peers.keys()).forEach((id) => removePeer(id));
+      }
+
+      async function flushPendingIce(entry) {
+        while (entry.pendingIce.length > 0) {
+          const cand = entry.pendingIce.shift();
+          try {
+            await entry.pc.addIceCandidate(new RTCIceCandidate(cand));
+          } catch {
+            // Ignore late/obsolete ICE candidate errors
+          }
+        }
+      }
+
+      async function handleSignal(msg) {
+        if (state.role === 'sender') {
+          if (msg.type === 'join') {
+            logEvent(`Viewer ${msg.from} joined; creating WebRTC offer.`);
+            removePeer(msg.from);
+            const entry = createPeerEntry(msg.from);
+            const dc = entry.pc.createDataChannel('loc', { ordered: true });
+            attachDataChannel(entry, dc);
+            const offer = await entry.pc.createOffer();
+            await entry.pc.setLocalDescription(offer);
+            await publishSignal('welcome', msg.from, { sharing: true });
+            await publishSignal('offer', msg.from, { sdp: entry.pc.localDescription });
+          } else if (msg.type === 'answer') {
+            const entry = state.peers.get(msg.from);
+            if (!entry || !msg.data || !msg.data.sdp) return;
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(msg.data.sdp));
+            await flushPendingIce(entry);
+          } else if (msg.type === 'ice') {
+            const entry = state.peers.get(msg.from);
+            if (!entry || !msg.data || !msg.data.candidate) return;
+            if (entry.pc.remoteDescription) {
+              try { await entry.pc.addIceCandidate(new RTCIceCandidate(msg.data.candidate)); } catch {}
+            } else {
+              entry.pendingIce.push(msg.data.candidate);
+            }
+          } else if (msg.type === 'bye') {
+            logEvent(`Viewer ${msg.from} left the session.`);
+            removePeer(msg.from);
+          }
+        } else if (state.role === 'viewer') {
+          if (msg.type === 'welcome') {
+            dom.viewerSenderState.textContent = 'Active';
+          } else if (msg.type === 'offer') {
+            logEvent(`Received WebRTC offer from sender ${msg.from}.`);
+            removePeer(msg.from);
+            const entry = createPeerEntry(msg.from);
+            entry.pc.ondatachannel = (ev) => attachDataChannel(entry, ev.channel);
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(msg.data.sdp));
+            await flushPendingIce(entry);
+            const answer = await entry.pc.createAnswer();
+            await entry.pc.setLocalDescription(answer);
+            await publishSignal('answer', msg.from, { sdp: entry.pc.localDescription });
+          } else if (msg.type === 'ice') {
+            const entry = state.peers.get(msg.from);
+            if (!entry || !msg.data || !msg.data.candidate) return;
+            if (entry.pc.remoteDescription) {
+              try { await entry.pc.addIceCandidate(new RTCIceCandidate(msg.data.candidate)); } catch {}
+            } else {
+              entry.pendingIce.push(msg.data.candidate);
+            }
+          } else if (msg.type === 'room_closed') {
+            logEvent('Sender closed the room.');
+            dom.viewerSenderState.textContent = 'Stopped';
+            dom.viewerStatusNotice.textContent = 'Sender stopped sharing. Session ended.';
+            dom.viewerStatusNotice.className = 'notice err';
+            leaveViewerSession(false);
+          }
+        }
+      }
+
+      async function sendJoinAnnouncement() {
+        if (state.role !== 'viewer') return;
+        await publishSignal('join', '*', { viewer: true });
+      }
+
+      /* =====================================================================
+         8. GEOLOCATION (SENDER) & LIVE UPDATE (VIEWER)
+         ===================================================================== */
+      function sendLocationToPeer(entry, loc) {
+        if (entry.dc && entry.dc.readyState === 'open') {
+          try {
+            entry.dc.send(JSON.stringify({
+              type: 'loc',
+              lat: loc.lat,
+              lng: loc.lng,
+              acc: loc.acc,
+              ts: loc.ts
+            }));
+          } catch {}
+        }
+      }
+
+      function broadcastLocation(loc) {
+        state.peers.forEach((entry) => sendLocationToPeer(entry, loc));
+      }
+
+      function startGeolocationWatch() {
+        if (!navigator.geolocation) {
+          throw new Error('Geolocation API is not supported by this browser.');
+        }
+        state.watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const loc = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              acc: pos.coords.accuracy,
+              ts: pos.timestamp || Date.now()
+            };
+            state.lastLocation = loc;
+            updateMapDisplay(loc);
+
+            const intervalMs = Math.max(2, Number(state.settings.updateIntervalSec) || 10) * 1000;
+            if (Date.now() - state.lastSentLocTs >= intervalMs) {
+              state.lastSentLocTs = Date.now();
+              broadcastLocation(loc);
+            }
+          },
+          (err) => {
+            const msg = err.code === 1
+              ? 'Location permission denied. Enable location access to share.'
+              : 'Location unavailable. Check GPS/device settings.';
+            setGlobalAlert(msg);
+            logEvent(msg);
+          },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+        );
+      }
+
+      function stopGeolocationWatch() {
+        if (state.watchId !== null) {
+          navigator.geolocation.clearWatch(state.watchId);
+          state.watchId = null;
+        }
+      }
+
+      function handleViewerLocationUpdate(loc) {
+        state.lastLocation = loc;
+        dom.viewerSenderState.textContent = 'Sharing';
+        dom.viewerLastUpdate.textContent = formatTimeAgo(loc.ts);
+        dom.mapStaleWarning.classList.add('hidden');
+        updateMapDisplay(loc);
+      }
+
+      /* =====================================================================
+         9. ROOM LIFECYCLE (START / STOP / JOIN / LEAVE)
+         ===================================================================== */
+      async function startSharing() {
+        setGlobalAlert('');
+        if (!navigator.geolocation) {
+          setGlobalAlert('Geolocation is not supported in this browser.');
+          return;
+        }
+
+        // Request explicit location permission first
+        try {
+          await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 15000
+            });
+          });
+        } catch (err) {
+          const msg = err && err.code === 1
+            ? 'Location permission denied. Cannot start sharing.'
+            : 'Unable to acquire initial GPS position.';
+          setGlobalAlert(msg);
+          logEvent(msg);
+          return;
+        }
+
+        try {
+          state.role = 'sender';
+          state.roomId = randomHex(16); // 128-bit room ID
+          state.roomSecretB64 = bytesToB64Url(randomBytes(32)); // 256-bit key
+          state.cryptoKey = await importRoomKey(state.roomSecretB64);
+          state.topic = `${PROTOCOL_PREFIX}/${state.roomId}/sig`;
+          state.seenMsgIds.clear();
+          state.remoteBrokerIds.clear();
+
+          const baseUrl = window.location.origin + window.location.pathname;
+          const inviteUrl = `${baseUrl}#room=${state.roomId}&key=${state.roomSecretB64}`;
+
+          dom.senderRoomId.textContent = state.roomId.slice(0, 12) + '…';
+          dom.inviteUrlInput.value = inviteUrl;
+
+          dom.senderIdlePanel.classList.add('hidden');
+          dom.senderActivePanel.classList.remove('hidden');
+          dom.sharingBanner.classList.add('visible');
+          updateGlobalStatus('SHARING', 'ok', true);
+
+          connectAllBrokers();
+          startGeolocationWatch();
+          startTimers();
+          logEvent('Session started. Encryption key generated locally.');
+          showToast('Live location sharing started.');
+        } catch (err) {
+          setGlobalAlert(`Failed to start session: ${err.message}`);
+          stopSharing();
+        }
+      }
+
+      async function stopSharing() {
+        if (state.role === 'sender' && state.topic) {
+          await publishSignal('room_closed', '*', { reason: 'sender_stopped' });
+        }
+        stopGeolocationWatch();
+        stopTimers();
+        closeAllPeers();
+        disconnectAllBrokers();
+
+        // Wipe in-memory keys & session state
+        state.role = 'idle';
+        state.roomId = null;
+        state.roomSecretB64 = null;
+        state.cryptoKey = null;
+        state.topic = null;
+        state.lastLocation = null;
+        state.remoteBrokerIds.clear();
+
+        dom.senderActivePanel.classList.add('hidden');
+        dom.senderIdlePanel.classList.remove('hidden');
+        dom.sharingBanner.classList.remove('visible');
+        dom.inviteUrlInput.value = '';
+        updateGlobalStatus('IDLE', '', false);
+        clearMapDisplay();
+        logEvent('Sharing stopped. In-memory keys wiped.');
+        showToast('Sharing stopped.');
+      }
+
+      async function joinAsViewer() {
+        setGlobalAlert('');
+        try {
+          state.role = 'viewer';
+          state.cryptoKey = await importRoomKey(state.roomSecretB64);
+          state.topic = `${PROTOCOL_PREFIX}/${state.roomId}/sig`;
+          state.seenMsgIds.clear();
+          state.remoteBrokerIds.clear();
+
+          dom.viewerJoinPanel.classList.add('hidden');
+          dom.viewerActivePanel.classList.remove('hidden');
+          dom.viewerConnState.textContent = 'Connecting';
+          dom.viewerSenderState.textContent = 'Waiting';
+          dom.viewerStatusNotice.textContent = 'Connecting to encrypted signaling brokers…';
+          dom.viewerStatusNotice.className = 'notice';
+          updateGlobalStatus('VIEWING', 'warn', true);
+
+          connectAllBrokers();
+          startTimers();
+          logEvent('Joining room as viewer.');
+        } catch (err) {
+          setGlobalAlert(`Invalid invitation key: ${err.message}`);
+        }
+      }
+
+      async function leaveViewerSession(sendBye = true) {
+        if (sendBye && state.topic) {
+          await publishSignal('bye', '*', {});
+        }
+        stopTimers();
+        closeAllPeers();
+        disconnectAllBrokers();
+
+        state.role = 'idle';
+        state.roomId = null;
+        state.roomSecretB64 = null;
+        state.cryptoKey = null;
+        state.topic = null;
+        state.lastLocation = null;
+        state.remoteBrokerIds.clear();
+
+        if (window.location.hash) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        dom.viewerActivePanel.classList.add('hidden');
+        dom.viewerJoinPanel.classList.add('hidden');
+        dom.senderIdlePanel.classList.remove('hidden');
+        updateGlobalStatus('IDLE', '', false);
+        clearMapDisplay();
+        logEvent('Left viewer session.');
+      }
+
+      function startTimers() {
+        stopTimers();
+        state.heartbeatTimer = setInterval(() => {
+          if (state.role !== 'idle') {
+            publishSignal('heartbeat', '*', { role: state.role });
+          }
+        }, HEARTBEAT_INTERVAL_MS);
+
+        state.staleCheckTimer = setInterval(() => {
+          if (state.lastLocation) {
+            const age = Date.now() - state.lastLocation.ts;
+            const agoText = formatTimeAgo(state.lastLocation.ts);
+            dom.mapLastUpdated.textContent = agoText;
+            if (state.role === 'viewer') {
+              dom.viewerLastUpdate.textContent = agoText;
+              dom.mapStaleWarning.classList.toggle('hidden', age < STALE_LOC_MS);
+            }
+          }
+        }, 5000);
+      }
+
+      function stopTimers() {
+        clearInterval(state.heartbeatTimer);
+        clearInterval(state.staleCheckTimer);
+        state.heartbeatTimer = null;
+        state.staleCheckTimer = null;
+      }
+
+      /* =====================================================================
+         10. LEAFLET MAP INTERFACE
+         ===================================================================== */
+      function initMapIfNeeded() {
+        if (state.map) return;
+        state.map = L.map('map', { zoomControl: true }).setView([20.2961, 85.8245], 5);
+        state.tileLayer = L.tileLayer(state.settings.tileUrl, {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(state.map);
+      }
+
+      function updateMapDisplay(loc) {
+        dom.mapCoords.textContent = `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`;
+        dom.mapAccuracy.textContent = `±${Math.round(loc.acc)} m`;
+        dom.mapLastUpdated.textContent = formatTimeAgo(loc.ts);
+        dom.mapSubStatus.textContent = `Updated ${formatTimeAgo(loc.ts)}`;
+
+        if (!state.map) return;
+        const latlng = [loc.lat, loc.lng];
+
+        if (!state.marker) {
+          state.marker = L.marker(latlng).addTo(state.map);
+          state.accuracyCircle = L.circle(latlng, {
+            radius: Math.max(loc.acc, 5),
+            color: '#111110',
+            weight: 1,
+            fillOpacity: 0.12
+          }).addTo(state.map);
+          state.map.setView(latlng, 16);
+        } else {
+          state.marker.setLatLng(latlng);
+          state.accuracyCircle.setLatLng(latlng);
+          state.accuracyCircle.setRadius(Math.max(loc.acc, 5));
+          if (state.autoCenter) {
+            state.map.panTo(latlng, { animate: true });
+          }
+        }
+      }
+
+      function clearMapDisplay() {
+        dom.mapCoords.textContent = '— , —';
+        dom.mapAccuracy.textContent = '—';
+        dom.mapLastUpdated.textContent = '—';
+        dom.mapSubStatus.textContent = 'Awaiting coordinates';
+        dom.mapStaleWarning.classList.add('hidden');
+        if (state.map && state.marker) {
+          state.map.removeLayer(state.marker);
+          state.marker = null;
+        }
+        if (state.map && state.accuracyCircle) {
+          state.map.removeLayer(state.accuracyCircle);
+          state.accuracyCircle = null;
+        }
+      }
+
+      /* =====================================================================
+         11. UI RENDERING HELPERS
+         ===================================================================== */
+      function updateGlobalStatus(text, dotClass, pulse) {
+        dom.globalStatusText.textContent = text;
+        dom.globalStatusDot.className = 'dot' + (dotClass ? ` ${dotClass}` : '') + (pulse ? ' pulse' : '');
+      }
+
+      function updateCountsUI() {
+        const viewerCount = state.peers.size;
+        dom.senderViewerCount.textContent = String(viewerCount);
+        dom.bannerViewers.textContent = String(viewerCount);
+
+        const total = state.settings.brokers.filter((b) => b.enabled).length;
+        const active = getHealthyBrokerIds().length;
+        dom.senderBrokerCount.textContent = `${active} / ${total}`;
+      }
+
+      function renderBrokerStatus() {
+        const activeIds = getHealthyBrokerIds();
+        dom.statusActiveBrokers.textContent = `${activeIds.length} connected`;
+        updateCountsUI();
+
+        if (state.role !== 'idle' && state.remoteBrokerIds.size > 0) {
+          const common = activeIds.filter((id) => state.remoteBrokerIds.has(id));
+          dom.commonBrokerBanner.classList.remove('hidden');
+          if (common.length > 0) {
+            dom.commonBrokerBanner.className = 'notice ok';
+            dom.commonBrokerBanner.textContent = `Common broker(s) verified: ${common.join(', ')}`;
+          } else {
+            dom.commonBrokerBanner.className = 'notice err';
+            dom.commonBrokerBanner.textContent = 'Warning: No common active broker detected with remote peer.';
+          }
+        } else {
+          dom.commonBrokerBanner.classList.add('hidden');
+        }
+
+        if (state.brokers.size === 0) {
+          dom.brokerStatusList.innerHTML = state.settings.brokers
+            .map((b) => `
+              <div class="broker-row">
+                <div class="broker-meta">
+                  <div class="broker-name">${escapeHtml(b.name)}</div>
+                  <div class="broker-url">${escapeHtml(b.url)}</div>
+                </div>
+                <span class="badge"><span class="dot"></span>${b.enabled ? 'IDLE' : 'DISABLED'}</span>
+              </div>
+            `).join('');
+          return;
+        }
+
+        dom.brokerStatusList.innerHTML = Array.from(state.brokers.values())
+          .map((b) => {
+            const dotCls = b.status === 'connected' ? 'ok'
+              : (b.status === 'connecting' || b.status === 'reconnecting') ? 'warn' : 'err';
+            return `
+              <div class="broker-row">
+                <div class="broker-meta">
+                  <div class="broker-name">${escapeHtml(b.name)}</div>
+                  <div class="broker-url">${escapeHtml(b.url)}${b.lastError ? ` · ${escapeHtml(b.lastError)}` : ''}</div>
+                </div>
+                <span class="badge"><span class="dot ${dotCls}"></span>${escapeHtml(b.status)}</span>
+              </div>
+            `;
+          }).join('');
+      }
+
+      function renderPeerTable() {
+        if (state.peers.size === 0) {
+          dom.peerTableBody.innerHTML = '<tr><td colspan="4" class="muted">No active peer connections.</td></tr>';
+          return;
+        }
+        dom.peerTableBody.innerHTML = Array.from(state.peers.values())
+          .map((p) => `
+            <tr>
+              <td>${escapeHtml(p.peerId)}</td>
+              <td>${escapeHtml(p.connState)}</td>
+              <td>${escapeHtml(p.iceState)}</td>
+              <td>${escapeHtml(p.dcState)}</td>
+            </tr>
+          `).join('');
+      }
+
+      function renderSettingsForm() {
+        dom.stunUrlsInput.value = state.settings.stunUrls || '';
+        dom.turnUrlInput.value = state.settings.turnUrl || '';
+        dom.turnUserInput.value = state.settings.turnUser || '';
+        dom.turnPassInput.value = state.settings.turnPass || '';
+        dom.updateIntervalInput.value = state.settings.updateIntervalSec || 10;
+        dom.tileUrlInput.value = state.settings.tileUrl || DEFAULT_SETTINGS.tileUrl;
+
+        dom.settingsBrokerList.innerHTML = state.settings.brokers
+          .map((b, idx) => `
+            <div class="broker-row">
+              <div class="broker-meta">
+                <div class="broker-name">${escapeHtml(b.name)}</div>
+                <div class="broker-url">${escapeHtml(b.url)}</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-sm" data-action="toggle-broker" data-idx="${idx}">
+                  ${b.enabled ? 'Disable' : 'Enable'}
+                </button>
+                <button class="btn btn-sm btn-danger" data-action="remove-broker" data-idx="${idx}">
+                  Remove
+                </button>
+              </div>
+            </div>
+          `).join('');
+      }
+
+      /* =====================================================================
+         12. INVITATION URL FRAGMENT PARSER
+         ===================================================================== */
+      function checkInvitationHash() {
+        const hash = window.location.hash || '';
+        if (!hash.includes('room=') || !hash.includes('key=')) return;
+
+        const params = new URLSearchParams(hash.slice(1));
+        const room = params.get('room');
+        const key = params.get('key');
+
+        if (!room || !key || key.length < 40) {
+          setGlobalAlert('Invalid invitation link format.');
+          return;
+        }
+
+        state.roomId = room;
+        state.roomSecretB64 = key;
+
+        dom.viewerRoomIdPreview.textContent = room.slice(0, 12) + '…';
+        dom.senderIdlePanel.classList.add('hidden');
+        dom.viewerJoinPanel.classList.remove('hidden');
+      }
+
+      /* =====================================================================
+         13. EVENT LISTENERS
+         ===================================================================== */
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      dom.themeToggleBtn.addEventListener('click', toggleTheme);
+      dom.settingsThemeBtn.addEventListener('click', toggleTheme);
+
+      dom.startSharingBtn.addEventListener('click', startSharing);
+      dom.stopSharingBtn.addEventListener('click', stopSharing);
+      dom.bannerStopBtn.addEventListener('click', stopSharing);
+
+      dom.copyInviteBtn.addEventListener('click', async () => {
+        const url = dom.inviteUrlInput.value;
+        if (!url) return;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Invitation link copied.');
+        } catch {
+          dom.inviteUrlInput.select();
+          document.execCommand('copy');
+          showToast('Invitation link copied.');
+        }
+      });
+
+      dom.nativeShareBtn.addEventListener('click', async () => {
+        const url = dom.inviteUrlInput.value;
+        if (!url) return;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'Live Location (Encrypted P2P)', url });
+          } catch {}
+        } else {
+          showToast('Web Share API unavailable; copy the link instead.');
+        }
+      });
+
+      dom.goMapFromSenderBtn.addEventListener('click', () => switchTab('map'));
+      dom.goMapFromViewerBtn.addEventListener('click', () => switchTab('map'));
+
+      dom.viewerJoinBtn.addEventListener('click', joinAsViewer);
+      dom.viewerLeaveInitBtn.addEventListener('click', () => leaveViewerSession(false));
+      dom.viewerLeaveBtn.addEventListener('click', () => leaveViewerSession(true));
+
+      dom.autoCenterBtn.addEventListener('click', () => {
+        state.autoCenter = !state.autoCenter;
+        dom.autoCenterBtn.textContent = `Auto-Center: ${state.autoCenter ? 'ON' : 'OFF'}`;
+      });
+
+      dom.fullscreenMapBtn.addEventListener('click', () => {
+        state.mapFullscreen = !state.mapFullscreen;
+        dom.mapWrapper.classList.toggle('fullscreen', state.mapFullscreen);
+        dom.fullscreenMapBtn.textContent = state.mapFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
+        setTimeout(() => { if (state.map) state.map.invalidateSize(); }, 100);
+      });
+
+      dom.clearLogBtn.addEventListener('click', () => {
+        dom.eventLog.innerHTML = '';
+      });
+
+      dom.settingsBrokerList.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        if (btn.dataset.action === 'toggle-broker') {
+          state.settings.brokers[idx].enabled = !state.settings.brokers[idx].enabled;
+        } else if (btn.dataset.action === 'remove-broker') {
+          state.settings.brokers.splice(idx, 1);
+        }
+        saveSettingsToStorage();
+        renderSettingsForm();
+        renderBrokerStatus();
+      });
+
+      dom.addBrokerBtn.addEventListener('click', () => {
+        const name = dom.newBrokerName.value.trim();
+        const url = dom.newBrokerUrl.value.trim();
+        if (!name || !url.startsWith('wss://')) {
+          showToast('Enter a valid name and wss:// URL.');
+          return;
+        }
+        state.settings.brokers.push({
+          id: 'custom_' + randomHex(3),
+          name,
+          url,
+          enabled: true
+        });
+        dom.newBrokerName.value = '';
+        dom.newBrokerUrl.value = '';
+        saveSettingsToStorage();
+        renderSettingsForm();
+        renderBrokerStatus();
+        showToast('Broker added.');
+      });
+
+      dom.resetBrokersBtn.addEventListener('click', () => {
+        state.settings.brokers = structuredClone(DEFAULT_BROKERS);
+        saveSettingsToStorage();
+        renderSettingsForm();
+        renderBrokerStatus();
+        showToast('Default brokers restored.');
+      });
+
+      dom.saveSettingsBtn.addEventListener('click', () => {
+        state.settings.stunUrls = dom.stunUrlsInput.value.trim();
+        state.settings.turnUrl = dom.turnUrlInput.value.trim();
+        state.settings.turnUser = dom.turnUserInput.value.trim();
+        state.settings.turnPass = dom.turnPassInput.value;
+        state.settings.updateIntervalSec = Math.max(2, Number(dom.updateIntervalInput.value) || 10);
+        state.settings.tileUrl = dom.tileUrlInput.value.trim() || DEFAULT_SETTINGS.tileUrl;
+        saveSettingsToStorage();
+        if (state.tileLayer) {
+          state.tileLayer.setUrl(state.settings.tileUrl);
+        }
+        showToast('Settings saved.');
+        logEvent('Settings updated.');
+      });
+
+      window.addEventListener('beforeunload', () => {
+        if (state.role === 'sender') stopSharing();
+        else if (state.role === 'viewer') leaveViewerSession(true);
+      });
+
+      /* =====================================================================
+         14. INITIALIZATION
+         ===================================================================== */
+      applyTheme(state.settings.theme || 'light');
+      dom.footerPeerId.textContent = `ID: ${state.peerId}`;
+      renderSettingsForm();
+      renderBrokerStatus();
+      checkInvitationHash();
+      logEvent('Ready. No keys or GPS data stored.');
+    })();
+  </script>
+</body>
+</html>
